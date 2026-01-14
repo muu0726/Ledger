@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <meta name="description" content="Smart Ledger - プライバシー重視のサーバーレス高機能帳簿アプリ">
+    <!-- Security Headers -->
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self';">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <title>Smart Ledger | スマート帳簿</title>
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0a0a0a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230a0a0a' width='100' height='100' rx='20'/><text x='50' y='65' font-size='50' text-anchor='middle'>📊</text></svg>">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <!-- ヘッダー -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <span class="logo-icon">📊</span>
+                <h1>Smart Ledger</h1>
+            </div>
+            <div class="header-actions">
+                <button id="searchBtn" class="icon-btn" aria-label="検索">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8" />
+                        <path d="M21 21l-4.35-4.35" />
+                    </svg>
+                </button>
+                <button id="settingsBtn" class="icon-btn" aria-label="設定">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3" />
+                        <path
+                            d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="main-content">
+        <!-- サマリーカード -->
+        <section class="summary-section">
+            <div class="summary-card income">
+                <div class="card-icon">💰</div>
+                <div class="card-content">
+                    <span class="card-label">今月の収入</span>
+                    <span class="card-value" id="monthlyIncome">¥0</span>
+                </div>
+            </div>
+            <div class="summary-card expense">
+                <div class="card-icon">💸</div>
+                <div class="card-content">
+                    <span class="card-label">今月の支出</span>
+                    <span class="card-value" id="monthlyExpense">¥0</span>
+                </div>
+            </div>
+            <div class="summary-card balance">
+                <div class="card-icon">📈</div>
+                <div class="card-content">
+                    <span class="card-label">今月の収支</span>
+                    <span class="card-value" id="monthlyBalance">¥0</span>
+                </div>
+            </div>
+            <div class="summary-card total">
+                <div class="card-icon">🏦</div>
+                <div class="card-content">
+                    <span class="card-label">累計残高</span>
+                    <span class="card-value" id="totalBalance">¥0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 予算プログレスバー -->
+        <section class="budget-section glass-card">
+            <div class="budget-header">
+                <h2>予算達成度</h2>
+                <span class="budget-info" id="budgetInfo">予算: 未設定</span>
+            </div>
+            <div class="budget-progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="budgetProgress" style="width: 0%"></div>
+                </div>
+                <div class="progress-labels">
+                    <span id="budgetUsed">¥0</span>
+                    <span id="budgetPercentage">0%</span>
+                </div>
+            </div>
+            <div class="budget-warning" id="budgetWarning" style="display: none;">
+                ⚠️ 予算の80%を超えています！
+            </div>
+        </section>
+
+        <!-- グラフエリア -->
+        <section class="charts-section">
+            <div class="chart-card glass-card">
+                <h2>カテゴリ別支出</h2>
+                <div class="chart-container">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card glass-card">
+                <h2>月次推移（過去6ヶ月）</h2>
+                <div class="chart-container">
+                    <canvas id="monthlyChart"></canvas>
+                </div>
+        </section>
+
+        <!-- カレンダービュー -->
+        <section class="calendar-section glass-card">
+            <div class="calendar-header">
+                <h2>📅 カレンダービュー</h2>
+                <div class="calendar-nav">
+                    <button class="icon-btn" id="prevMonth" aria-label="前月">◀</button>
+                    <span id="calendarMonth" class="calendar-month-label">2026年1月</span>
+                    <button class="icon-btn" id="nextMonth" aria-label="次月">▶</button>
+                </div>
+            </div>
+            <div class="calendar-grid">
+                <div class="calendar-weekday">日</div>
+                <div class="calendar-weekday">月</div>
+                <div class="calendar-weekday">火</div>
+                <div class="calendar-weekday">水</div>
+                <div class="calendar-weekday">木</div>
+                <div class="calendar-weekday">金</div>
+                <div class="calendar-weekday">土</div>
+                <!-- 日付セルは動的に生成 -->
+            </div>
+            <div id="calendarGrid" class="calendar-days"></div>
+            <div class="calendar-legend">
+                <span class="legend-item"><span class="legend-dot no-expense"></span>支出ゼロ（NMD）</span>
+                <span class="legend-item"><span class="legend-dot low-expense"></span>少額支出</span>
+                <span class="legend-item"><span class="legend-dot high-expense"></span>高額支出</span>
+            </div>
+        </section>
+
+        <!-- 日別詳細モーダル -->
+        <div class="modal" id="dayDetailModal">
+            <div class="modal-overlay"></div>
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <h2 id="dayDetailTitle">1月1日の取引</h2>
+                    <button class="modal-close" id="closeDayDetail">&times;</button>
+                </div>
+                <div id="dayDetailContent" class="day-detail-content">
+                    <!-- 動的に生成 -->
+                </div>
+            </div>
+        </div>
+        <section class="transactions-section glass-card">
+            <div class="transactions-header">
+                <h2>取引一覧</h2>
+                <div class="filter-controls">
+                    <input type="month" id="monthFilter" class="month-filter">
+                    <button id="exportCsvBtn" class="btn btn-secondary">CSV出力</button>
+                </div>
+            </div>
+            <div class="transactions-table-wrapper">
+                <table class="transactions-table">
+                    <thead>
+                        <tr>
+                            <th>日付</th>
+                            <th>項目</th>
+                            <th>カテゴリ</th>
+                            <th>金額</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactionsList">
+                        <!-- 動的に生成 -->
+                    </tbody>
+                </table>
+                <div class="empty-state" id="emptyState">
+                    <span class="empty-icon">📝</span>
+                    <p>取引がありません</p>
+                    <p class="empty-hint">右下のボタンから追加してください</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- フローティングアクションボタン -->
+    <button class="fab" id="addTransactionBtn" aria-label="取引を追加">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+    </button>
+
+    <!-- 取引追加モーダル -->
+    <div class="modal" id="transactionModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h2 id="modalTitle">取引を追加</h2>
+                <button class="modal-close" id="closeTransactionModal">&times;</button>
+            </div>
+            <form id="transactionForm">
+                <input type="hidden" id="transactionId">
+                <div class="form-group">
+                    <label for="transactionDate">日付</label>
+                    <input type="date" id="transactionDate" required>
+                </div>
+                <div class="form-group">
+                    <label for="transactionName">項目名</label>
+                    <input type="text" id="transactionName" placeholder="例: スーパーでの買い物" required>
+                </div>
+                <div class="form-group">
+                    <label for="transactionAmount">金額</label>
+                    <input type="number" id="transactionAmount" min="1" placeholder="0" required>
+                </div>
+                <div class="form-group">
+                    <label>タイプ</label>
+                    <div class="type-toggle">
+                        <input type="radio" id="typeExpense" name="transactionType" value="expense" checked>
+                        <label for="typeExpense" class="type-btn expense-btn">支出</label>
+                        <input type="radio" id="typeIncome" name="transactionType" value="income">
+                        <label for="typeIncome" class="type-btn income-btn">収入</label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="transactionCategory">カテゴリ</label>
+                    <select id="transactionCategory" required>
+                        <!-- 動的に生成 -->
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="transactionTags">タグ（カンマ区切り）</label>
+                    <input type="text" id="transactionTags" placeholder="例: 旅行, ハワイ, 夏休み">
+                    <div class="tags-preview" id="tagsPreview"></div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="cancelTransaction">キャンセル</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 検索モーダル -->
+    <div class="modal" id="searchModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content glass-card">
+            <div class="modal-header">
+                <h2>検索</h2>
+                <button class="modal-close" id="closeSearchModal">&times;</button>
+            </div>
+            <div class="search-form">
+                <div class="form-group">
+                    <label for="searchKeyword">キーワード</label>
+                    <input type="text" id="searchKeyword" placeholder="項目名やタグで検索">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="searchDateFrom">期間（開始）</label>
+                        <input type="date" id="searchDateFrom">
+                    </div>
+                    <div class="form-group">
+                        <label for="searchDateTo">期間（終了）</label>
+                        <input type="date" id="searchDateTo">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="searchAmountMin">金額（下限）</label>
+                        <input type="number" id="searchAmountMin" min="0" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="searchAmountMax">金額（上限）</label>
+                        <input type="number" id="searchAmountMax" min="0" placeholder="上限なし">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="searchType">タイプ</label>
+                    <select id="searchType">
+                        <option value="">すべて</option>
+                        <option value="income">収入のみ</option>
+                        <option value="expense">支出のみ</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="clearSearch">クリア</button>
+                    <button type="button" class="btn btn-primary" id="executeSearch">検索</button>
+                </div>
+            </div>
+            <div class="search-results" id="searchResults" style="display:none;">
+                <h3>検索結果 (<span id="searchResultCount">0</span>件)</h3>
+                <div class="search-results-list" id="searchResultsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 設定モーダル -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content glass-card settings-modal">
+            <div class="modal-header">
+                <h2>設定</h2>
+                <button class="modal-close" id="closeSettingsModal">&times;</button>
+            </div>
+            <div class="settings-content">
+                <!-- タブナビゲーション -->
+                <div class="settings-tabs">
+                    <button class="tab-btn active" data-tab="budget">予算</button>
+                    <button class="tab-btn" data-tab="categories">カテゴリ</button>
+                    <button class="tab-btn" data-tab="fixed">固定費</button>
+                    <button class="tab-btn" data-tab="achievements">実績</button>
+                    <button class="tab-btn" data-tab="data">データ</button>
+                </div>
+
+                <!-- 予算設定 -->
+                <div class="tab-content active" id="tab-budget">
+                    <div class="form-group">
+                        <label for="monthlyBudget">月間予算</label>
+                        <input type="number" id="monthlyBudget" min="0" placeholder="例: 150000">
+                    </div>
+                    <button class="btn btn-primary" id="saveBudget">予算を保存</button>
+                </div>
+
+                <!-- カテゴリ管理 -->
+                <div class="tab-content" id="tab-categories">
+                    <div class="category-type-toggle">
+                        <button class="toggle-btn active" data-type="expense">支出カテゴリ</button>
+                        <button class="toggle-btn" data-type="income">収入カテゴリ</button>
+                    </div>
+                    <div class="category-list" id="categoryList">
+                        <!-- 動的に生成 -->
+                    </div>
+                    <div class="add-category">
+                        <input type="text" id="newCategoryName" placeholder="新しいカテゴリ名">
+                        <button class="btn btn-primary" id="addCategory">追加</button>
+                    </div>
+                </div>
+
+                <!-- 固定費管理 -->
+                <div class="tab-content" id="tab-fixed">
+                    <div class="fixed-list" id="fixedList">
+                        <!-- 動的に生成 -->
+                    </div>
+                    <button class="btn btn-primary" id="addFixedBtn">固定費を追加</button>
+
+                    <div class="fixed-form" id="fixedForm" style="display: none;">
+                        <div class="form-group">
+                            <label for="fixedName">項目名</label>
+                            <input type="text" id="fixedName" placeholder="例: 家賃">
+                        </div>
+                        <div class="form-group">
+                            <label for="fixedAmount">金額</label>
+                            <input type="number" id="fixedAmount" min="1" placeholder="0">
+                        </div>
+                        <div class="form-group">
+                            <label for="fixedDay">毎月の日付</label>
+                            <input type="number" id="fixedDay" min="1" max="31" placeholder="1-31">
+                        </div>
+                        <div class="form-group">
+                            <label for="fixedCategory">カテゴリ</label>
+                            <select id="fixedCategory">
+                                <!-- 動的に生成 -->
+                            </select>
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-secondary" id="cancelFixed">キャンセル</button>
+                            <button type="button" class="btn btn-primary" id="saveFixed">保存</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 実績 -->
+                <div class="tab-content" id="tab-achievements">
+                    <h3 style="margin-bottom:var(--spacing-md);">🏆 実績一覧</h3>
+                    <div class="achievements-grid" id="achievementsList">
+                        <!-- 動的に生成 -->
+                    </div>
+                </div>
+
+                <!-- データ管理 -->
+                <div class="tab-content" id="tab-data">
+                    <div class="data-actions">
+                        <button class="btn btn-secondary" id="exportJson">
+                            <span>📤</span> JSONエクスポート
+                        </button>
+                        <label class="btn btn-secondary">
+                            <span>📥</span> JSONインポート
+                            <input type="file" id="importJson" accept=".json" style="display: none;">
+                        </label>
+                        <button class="btn btn-danger" id="resetData">
+                            <span>🗑️</span> 全データ削除
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- トースト通知エリア -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="app.js"></script>
+    <script>
+        // Service Worker登録
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('SW registered:', reg.scope))
+                    .catch(err => console.log('SW registration failed:', err));
+            });
+        }
+    </script>
+</body>
+
+</html>
